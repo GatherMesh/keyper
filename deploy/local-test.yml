@@ -1,0 +1,29 @@
+version: "3.8"
+# Only for the disposable, one-node Colima dev Swarm. Never use for cloud data.
+services:
+  app:
+    environment:
+      COOKIE_SECURE: "0"
+      MQTT_PRIVATE_NETWORK: "1"
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: keyper
+      POSTGRES_USER: keyper
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+    secrets: [postgres]
+    volumes: ["state:/var/lib/postgresql/data"]
+    networks: [customer]
+  mqtt:
+    image: eclipse-mosquitto:2
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    networks: [customer]
+networks:
+  customer:
+    attachable: true
+volumes:
+  state:
+secrets:
+  postgres:
+    external: true
+    name: ${KEYPER_TENANT}_postgres_${SECRET_VERSION}

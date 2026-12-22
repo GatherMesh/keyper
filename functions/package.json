@@ -1,0 +1,33 @@
+{
+  "name": "keyper-functions",
+  "description": "Keyper control-plane Cloud Functions — desired-state reconciliation for TTLock BLE locks",
+  "type": "module",
+  "imports": {
+    "#keyper-mqtt": "./lib/mqtt-transport.js",
+    "#keyper-version": "./lib/version.js"
+  },
+  "scripts": {
+    "prebuild": "node -e \"const{execSync}=require('child_process');const sha=(()=>{try{return execSync('git rev-parse --short HEAD').toString().trim()}catch{return process.env.COMMIT_SHA||'unknown'}})();require('fs').writeFileSync('src/version.ts','// Generated at build time by the prebuild script. Do not edit.\\nexport const COMMIT = '+JSON.stringify(sha)+';\\n')\"",
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "shell": "npm run build && firebase functions:shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "main": "lib/index.js",
+  "dependencies": {
+    "@aws-sdk/client-iot-data-plane": "^3.1194.0",
+    "@aws-sdk/client-sts": "^3.1194.0",
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  },
+  "private": true
+}

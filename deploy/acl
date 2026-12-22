@@ -1,0 +1,4 @@
+user publisher
+topic write keyper/v1/+/wake
+
+pattern read keyper/v1/%u/wake

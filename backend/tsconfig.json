@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "#keyper-mqtt": ["./src/messaging.ts"],
+      "#keyper-version": ["./src/version.ts"],
+      "firebase-admin/firestore": ["./src/documents.ts"],
+      "firebase-admin/*": ["./src/runtime.ts"],
+      "firebase-functions/v2/*": ["./src/runtime.ts"],
+      "express": ["./node_modules/@types/express/index.d.ts"]
+    }
+  },
+  "include": ["src"]
+}

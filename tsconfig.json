@@ -1,0 +1,4 @@
+{
+  "extends": "./.quasar/tsconfig.json",
+  "include": [".quasar/*.d.ts", "env.d.ts", "quasar.config.ts", "src/**/*"]
+}

@@ -1,0 +1,78 @@
+# On premises. No Swarm, registry, tunnels or external broker required.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+      POSTGRES_USER: keyper
+      POSTGRES_DB: keyper
+    volumes:
+      - state:/var/lib/postgresql/data
+    secrets: [postgres]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keyper -d keyper"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    user: "1883:1883"
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8883:8883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./acl:/mosquitto/config/acl:ro
+    secrets: [broker_key, broker_cert, passwords]
+  app:
+    image: ${KEYPER_IMAGE:-keyper-ts:local}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8444:8443"
+    depends_on:
+      db:
+        condition: service_healthy
+      mqtt:
+        condition: service_started
+    environment:
+      KEYPER_TENANT: ${KEYPER_TENANT:?Set customer slug}
+      OWNER_EMAIL: ${OWNER_EMAIL:?Set owner email}
+      OWNER_PASSWORD_FILE: /run/secrets/owner
+      DATABASE_URL_FILE: /run/secrets/database
+      MQTT_URL_FILE: /run/secrets/mqtt_url
+      MQTT_GATEWAYS_FILE: /run/secrets/mqtt_gateways
+      MQTT_PUBLIC_HOST: ${SITE_HOST:?Set local DNS name}
+      MQTT_CA_FILE: /run/secrets/ca
+      TLS_CERT_FILE: /run/secrets/cert
+      TLS_KEY_FILE: /run/secrets/key
+    secrets: [database, owner, mqtt_url, mqtt_gateways, ca, cert, key]
+secrets:
+  postgres:
+    file: ${SITE_DIR}/postgres
+  database:
+    file: ${SITE_DIR}/database
+  owner:
+    file: ${SITE_DIR}/owner
+  ca:
+    file: ${SITE_DIR}/ca.pem
+  key:
+    file: ${SITE_DIR}/app.key
+  cert:
+    file: ${SITE_DIR}/app.pem
+  broker_key:
+    file: ${SITE_DIR}/broker.key
+  broker_cert:
+    file: ${SITE_DIR}/broker.pem
+  passwords:
+    file: ${SITE_DIR}/passwords
+  mqtt_url:
+    file: ${SITE_DIR}/mqtt_url
+  mqtt_gateways:
+    file: ${SITE_DIR}/mqtt_gateways
+volumes:
+  state:

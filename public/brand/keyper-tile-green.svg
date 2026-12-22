@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Keyper">
+  <title>Keyper tile — Latch Green</title>
+  <rect width="64" height="64" rx="14.4" fill="#0E8A78"/>
+  <path fill="#F5F2EC" fill-rule="evenodd" transform="translate(9.86 9.85) scale(0.6923)" d="M22 6H42L56 18V42L32 58L8 42V18ZM28.95 31.52A7.2 7.2 0 1 1 35.05 31.52L37.5 44.5H26.5Z"/>
+</svg>

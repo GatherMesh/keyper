@@ -1,0 +1,43 @@
+{
+  "indexes": [
+    {
+      "//": "Claim query: candidates array-contains gatewayId AND status == 'pending' AND availableAt <= now ORDER BY availableAt",
+      "collectionGroup": "lockState",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "candidates", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "availableAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Unreachable sweep: status == 'pending' AND lastSeen < threshold (find stuck-but-unreachable locks fast)",
+      "collectionGroup": "lockState",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "lastSeen", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "MCP list_access_logs: lockId == X ORDER BY at DESC",
+      "collectionGroup": "logs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "lockId", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "//": "Gateway/MCP auth: collectionGroup('apiKeys').where('key', '==', …) across every org",
+      "collectionGroup": "apiKeys",
+      "fieldPath": "key",
+      "indexes": [
+        { "queryScope": "COLLECTION", "order": "ASCENDING" },
+        { "queryScope": "COLLECTION_GROUP", "order": "ASCENDING" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+version: "3.8"
+# One stack per customer. Keep every task replaceable, including the manager.
+services:
+  app:
+    image: ${KEYPER_IMAGE}
+    environment:
+      KEYPER_TENANT: ${KEYPER_TENANT}
+      OWNER_EMAIL: ${OWNER_EMAIL}
+      DATABASE_URL_FILE: /run/secrets/database
+      PG_CA_FILE: /run/secrets/pg_ca
+      OWNER_PASSWORD_FILE: /run/secrets/owner
+      PG_POOL_SIZE: "3"
+    secrets: [database, pg_ca, owner]
+    networks: [customer]
+    read_only: true
+    stop_grace_period: 30s
+    deploy:
+      replicas: ${APP_REPLICAS:-1}
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        parallelism: 1
+        order: start-first
+        monitor: 45s
+        failure_action: rollback
+      rollback_config:
+        order: stop-first
+      resources:
+        reservations:
+          memory: 96M
+        limits:
+          memory: 256M
+networks:
+  customer:
+    driver: overlay
+    driver_opts:
+      encrypted: "true"
+secrets:
+  database:
+    external: true
+    name: ${KEYPER_TENANT}_database_${SECRET_VERSION}
+  pg_ca:
+    external: true
+    name: ${KEYPER_TENANT}_pg_ca_${SECRET_VERSION}
+  owner:
+    external: true
+    name: ${KEYPER_TENANT}_owner_${SECRET_VERSION}

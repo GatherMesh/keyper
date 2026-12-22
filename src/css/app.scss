@@ -1,0 +1,203 @@
+// app global css in SCSS form
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
+// ------------------------------------------------------------------
+// Design tokens — Convention Centre Access Control
+// ------------------------------------------------------------------
+:root {
+  // Surfaces
+  --kp-bg: #efece6; // app background
+  --kp-surface: #ffffff; // cards / panels
+  --kp-surface-2: #faf8f4; // inset / table header
+  --kp-sidebar: #211f1b;
+
+  // Text
+  --kp-ink: #211f1b;
+  --kp-ink-2: #544f47;
+  --kp-muted: #78736a;
+  --kp-faint: #a39d92;
+  --kp-track: #cbc4b8;
+
+  // Lines
+  --kp-line: #e3ded5;
+  --kp-line-2: #efeae1;
+  --kp-line-3: #f3eee4;
+
+  // Accent (teal-green)
+  --kp-accent: #0e8a78;
+  --kp-accent-deep: #0e6f60;
+  --kp-accent-soft: #e9f4f1;
+  --kp-accent-border: #cfe6e0;
+  --kp-accent-mint: #5fc9b8;
+
+  // Status
+  --kp-green: #2f9e6b;
+  --kp-green-soft: #e9f4ef;
+  --kp-amber: #c2871f;
+  --kp-amber-soft: #f7efdf;
+  --kp-red: #c0533f;
+  --kp-red-soft: #f7eae6;
+  --kp-blue: #3a5a78;
+  --kp-blue-soft: #eaeff4;
+  --kp-tan: #8a7f6b;
+  --kp-tan-soft: #f1ece3;
+
+  // Sidebar palette
+  --kp-side-text: #b8b2a7;
+  --kp-side-faint: #7c766c;
+  --kp-side-hover: #2c2925;
+  --kp-side-line: #322f2a;
+
+  // Safe-area insets (notch / home indicator on Capacitor).
+  // `viewport-fit=cover` (set in index.html for capacitor builds) lets these
+  // env() values resolve to the real device insets; on web they fall back to
+  // 0px so layouts are untouched. Components reference these vars rather than
+  // env() directly so the fallback chain lives in one place.
+  --kp-safe-top: env(safe-area-inset-top, 0px);
+  --kp-safe-right: env(safe-area-inset-right, 0px);
+  --kp-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --kp-safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  background: var(--kp-bg);
+  color: var(--kp-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+// Native app: press-and-hold must not select text or pop the iOS callout.
+// Quasar adds `native-mobile` to <body> in Capacitor builds only, so the web
+// build keeps normal selection. Inputs stay selectable/editable.
+body.native-mobile {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  input,
+  textarea,
+  [contenteditable] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
+.kp-mono {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+// Scrollbars to match the design
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d6cfc3;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+// ------------------------------------------------------------------
+// Shared building blocks
+// ------------------------------------------------------------------
+.kp-card {
+  background: var(--kp-surface);
+  border: 1px solid var(--kp-line);
+  border-radius: 11px;
+}
+
+.kp-section-head {
+  padding: 13px 17px;
+  border-bottom: 1px solid var(--kp-line-2);
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+
+.kp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.kp-link {
+  color: var(--kp-accent);
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 11.5px;
+}
+.kp-link:hover {
+  color: var(--kp-accent-deep);
+}
+
+// Row hover used across tables / lists
+.kp-row {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.kp-row:hover {
+  background: var(--kp-surface-2);
+}
+
+// Quasar tweaks so framework components inherit the look
+.q-field--outlined .q-field__control {
+  border-radius: 8px;
+}
+
+// ------------------------------------------------------------------
+// Mobile width containment
+// ------------------------------------------------------------------
+// Quasar's `.row` / `.column` carry `flex-wrap: wrap`, so a vertical page
+// stack behaves as a multi-line flex container: a wide child (a data table
+// inside `.kp-tablescroll`) grows to its full content width and blows the page
+// out horizontally instead of letting the inner scroll region take over.
+// Capping flex children at the line width — and letting `.kp-detail-grid` cells
+// shrink below their content — keeps every page within the viewport while the
+// intentional table scroll stays inside `.kp-tablescroll`.
+.kp-page .row > *,
+.kp-page .column > * {
+  max-width: 100%;
+}
+.kp-page .kp-detail-grid > * {
+  min-width: 0;
+}
+
+// Quasar's `q-gutter-*` spaces children with a NEGATIVE margin on the wrapper
+// plus positive margins on the children. On a vertical `.column` stack the
+// horizontal half of that is pointless and makes the wrapper ~one gutter wider
+// than its container — poking past the page's right padding on narrow screens.
+// Strip the horizontal margins on column stacks; the vertical `margin-top`
+// gaps (and horizontal `.row` gutters) are left intact.
+.kp-page .column[class*='q-gutter'] {
+  margin-left: 0;
+  margin-right: 0;
+}
+.kp-page .column[class*='q-gutter'] > * {
+  margin-left: 0;
+  margin-right: 0;
+}

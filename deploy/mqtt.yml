@@ -1,0 +1,16 @@
+version: "3.8"
+services:
+  app:
+    environment:
+      MQTT_URL_FILE: /run/secrets/mqtt_url
+      MQTT_GATEWAYS_FILE: /run/secrets/mqtt_gateways
+      MQTT_PUBLIC_HOST: ${MQTT_PUBLIC_HOST}
+      MQTT_PUBLIC_PORT: "${MQTT_PUBLIC_PORT:-8883}"
+    secrets: [mqtt_url, mqtt_gateways]
+secrets:
+  mqtt_url:
+    external: true
+    name: ${KEYPER_TENANT}_mqtt_url_${SECRET_VERSION}
+  mqtt_gateways:
+    external: true
+    name: ${KEYPER_TENANT}_mqtt_gateways_${SECRET_VERSION}

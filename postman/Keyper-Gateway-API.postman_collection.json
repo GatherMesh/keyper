@@ -1,0 +1,501 @@
+{
+  "info": {
+    "name": "Keyper \u2014 Gateway Control-Plane API",
+    "description": "Desired-state reconciliation for TTLock BLE locks.\n\nFirebase project: **your-project-id**\n\n## Base URLs\n- **Emulator:** `http://127.0.0.1:15001/demo-keyper/australia-southeast1/api`\n- **Production (after Blaze deploy):** `https://keyper.example.invalid/api`\n\nSet the `baseUrl` collection variable to switch between them.\n\n## Auth\nEvery request (except `/healthz`) sends:\n- `Authorization: Bearer {{gatewayKey}}` (a valid API key minted in the admin UI's **API Keys** page \u2014 the full `kpr_\u2026` secret, shown once at creation)\n- `X-Gateway-Id: {{gatewayId}}` (a stable gateway identity)\n\nSet `gatewayKey` (collection variable or the active environment) to a real key before running \u2014 it ships blank.\n\n## Suggested run order (Collection Runner)\n1. Health\n2. Setup \u2192 Seed demo lock (ensure)\n3. Gateway \u2192 Poll /jobs (claim)\n4. Gateway \u2192 Report success\n5. Setup \u2192 Inspect state\n6. Setup \u2192 Revoke credential\n7. Gateway \u2192 Poll /jobs (claim removal)\n8. Gateway \u2192 Report removal\n9. Setup \u2192 Inspect state (now absent)\n\nThe `/dev/*` endpoints are key-gated helpers for testing without the admin UI; in production the control plane writes `locks/*` directly.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{gatewayKey}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:15001/demo-keyper/australia-southeast1/api",
+      "type": "string"
+    },
+    {
+      "key": "baseUrlProd",
+      "value": "https://keyper.example.invalid/api",
+      "type": "string"
+    },
+    {
+      "key": "gatewayKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "gatewayId",
+      "value": "gw-hall-01",
+      "type": "string"
+    },
+    {
+      "key": "gatewayMac",
+      "value": "02:00:00:00:00:22",
+      "type": "string"
+    },
+    {
+      "key": "lockId",
+      "value": "demo-lock-1",
+      "type": "string"
+    },
+    {
+      "key": "mac",
+      "value": "AA:BB:CC:00:00:01",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/healthz",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "healthz"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Seed demo lock (ensure)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('job created with ops', () => pm.expect(b.lockState.ops.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\",\n  \"name\": \"Main Hall \u2014 North Door\",\n  \"mac\": \"{{mac}}\",\n  \"credentials\": {\n    \"u1-pass\": { \"type\": \"passcode\", \"value\": \"4821\", \"present\": true, \"validToMinutes\": 1440 }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dev/seed-demo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dev",
+                "seed-demo"
+              ]
+            },
+            "description": "Creates `locks/{{lockId}}` with a desired passcode and runs the reconciler so a pending job exists. Simulates an admin granting access."
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke credential (present:false)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\",\n  \"credentials\": {\n    \"u1-pass\": { \"type\": \"passcode\", \"value\": \"4821\", \"present\": false }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dev/seed-demo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dev",
+                "seed-demo"
+              ]
+            },
+            "description": "Sets the credential's desired presence to false. The reconciler emits a `remove_passcode` op carrying the lock-assigned `ttlockId` confirmed earlier."
+          },
+          "response": []
+        },
+        {
+          "name": "Inspect state (desired + lockState)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dev/state?lockId={{lockId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dev",
+                "state"
+              ],
+              "query": [
+                {
+                  "key": "lockId",
+                  "value": "{{lockId}}"
+                }
+              ]
+            },
+            "description": "Returns the lock's desired intent and its lockState (job, actual, candidates, alertState) for inspection."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Gateway",
+      "item": [
+        {
+          "name": "Poll /jobs (heartbeat + candidacy + claim)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "console.log('claimed', b.claimed, 'jobs', JSON.stringify(b.jobs));",
+                  "if (b.jobs && b.jobs[0]) {",
+                  "  pm.collectionVariables.set('lockId', b.jobs[0].lockId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sightings\": [\n    { \"mac\": \"{{mac}}\", \"rssi\": -55 }\n  ],\n  \"gateway\": {\n    \"rssi\": -58,\n    \"ssid\": \"CC-IoT\",\n    \"mac\": \"{{gatewayMac}}\",\n    \"ip\": \"10.0.4.22\",\n    \"fw\": \"2.4.0\",\n    \"uptime\": \"18d 04h\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs"
+              ]
+            },
+            "description": "The only endpoint gateways poll. Sightings carry the MAC each lock advertises (a gateway never knows lockIds); the backend resolves mac\u2192lockId via locks.mac and drops unrecognised MACs. Ingests sightings (heartbeat + candidacy), then claims up to CLAIM_LIMIT overdue jobs for locks this gateway can see \u2014 each leased atomically (optimistic concurrency). Returns the leased jobs (each with its mac as the BLE target) and their pending ops (deletes ordered before adds).\n\nThe optional `gateway` block is the gateway's own WiFi telemetry (rssi/ssid/mac/ip/fw/uptime) \u2014 only the gateway can measure its uplink. It's merged onto gateways/{id} and surfaces on the gateway detail page's Connection panel. All fields optional; a partial block updates only what it carries (uptime is stored as `up`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Report success (ensure \u2192 ttlockId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.text());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\",\n  \"results\": [\n    { \"opId\": \"u1-pass:ensure\", \"ok\": true, \"result\": { \"ttlockId\": 8801 } }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jobs/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "report"
+              ]
+            },
+            "description": "Reports a successful create. The returned lock-assigned `ttlockId` is committed into actual.credentials \u2014 without it the credential could never be deleted later. Re-delivering this request is a safe no-op (at-least-once)."
+          },
+          "response": []
+        },
+        {
+          "name": "Report removal (remove \u2192 absent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\",\n  \"results\": [\n    { \"opId\": \"u1-pass:remove\", \"ok\": true }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jobs/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "report"
+              ]
+            },
+            "description": "Reports a successful removal; actual.credentials marks the credential absent. 'Not found' on the lock is also a success (idempotent delete)."
+          },
+          "response": []
+        },
+        {
+          "name": "Report failure (triggers backoff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\",\n  \"results\": [\n    { \"opId\": \"u1-pass:ensure\", \"ok\": false, \"error\": \"BLE connect timeout\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jobs/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "report"
+              ]
+            },
+            "description": "Reports a failure. The op stays pending and its per-op attempts increments (parked after OP_MAX_ATTEMPTS). The job is pushed out by jitteredBackoff(attempt) \u2014 backoff is computed here, at report time, never at claim."
+          },
+          "response": []
+        },
+        {
+          "name": "Report unreachable (transport failure \u2014 no attempt spent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('job stays pending (backed off, not parked)', () => pm.expect(b.status).to.eql('pending'));",
+                  "// The whole point of the `unreachable` flag: the gateway never spoke to the",
+                  "// lock, so no op was attempted and none of them may spend retry budget. If",
+                  "// attempts increments here, an out-of-range lock parks its ops permanently.",
+                  "pm.test('no op spent an attempt', () => b.ops.forEach((o) => pm.expect(o.attempts || 0).to.eql(0)));",
+                  "pm.test('no op parked', () => b.ops.forEach((o) => pm.expect(o.state).to.not.eql('parked')));",
+                  "console.log('ops', JSON.stringify(b.ops));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\",\n  \"unreachable\": true,\n  \"results\": [\n    { \"opId\": \"u1-pass:ensure\", \"ok\": false, \"error\": \"BLE connect failed\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jobs/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "report"
+              ]
+            },
+            "description": "Same as 'Report failure', but with `unreachable: true` \u2014 what the gateway sends when the BLE connect never established, so NO op was actually attempted. The error is recorded and the job backs off, but per-op `attempts` must NOT increment: otherwise a lock that is out of range or asleep across OP_MAX_ATTEMPTS claim windows has every one of its ops parked permanently (a stuck revocation on a real door). Claim a job first, then run this."
+          },
+          "response": []
+        },
+        {
+          "name": "Renew lease (long session)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockId\": \"{{lockId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jobs/renew",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "renew"
+              ]
+            },
+            "description": "Pushes availableAt forward by LEASE_TTL for the current lease holder, so a long BLE session isn't stolen mid-flight. 409 if the caller isn't the lease holder."
+          },
+          "response": []
+        },
+        {
+          "name": "WiFi config (networks + per-network BSSID filters)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('networks is an array', () => pm.expect(b.networks).to.be.an('array'));",
+                  "pm.test('each network has a mode + bssids', () => b.networks.forEach((n) => { pm.expect(n.mode).to.be.oneOf(['all','allow','block']); pm.expect(n.bssids).to.be.an('array'); }));",
+                  "console.log('networks', JSON.stringify(b.networks));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/wifi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wifi"
+              ]
+            },
+            "description": "Returns the WiFi config a gateway uses to choose an uplink: `networks`, each `{ ssid, password, mode, bssids }`. BSSID filtering is per-network \u2014 `mode` is `all` (join any AP advertising the SSID), `allow` (join only the canonical AP MACs in `bssids`, a whitelist), or `block` (join any AP except those in `bssids`, a blacklist). Two networks can share an SSID but use different passwords on different APs. Managed from the admin UI's WiFi page (collection `wifiNetworks`); seed some there first or the list comes back empty. Same auth as /jobs (bearer key + X-Gateway-Id)."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload gateway logs (serial log \u2192 portal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('stored the lines it was sent', () => pm.expect(b.stored).to.eql(2));",
+                  "pm.test('echoes the gateway id', () => pm.expect(b.gatewayId).to.eql(pm.variables.replaceIn('{{gatewayId}}')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Gateway-Id",
+                "value": "{{gatewayId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    \"10:31:07 [scan] 2 TTLock(s) in range\",\n    \"10:31:09 [api] poll /jobs (2 sighting(s))\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/gateway-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway-logs"
+              ]
+            },
+            "description": "What the firmware POSTs every 30s with its buffered serial log (oldest line first). Each upload lands as ONE doc under gateways/{id}/logs, which the portal streams under the gateway's Logging section. Lines are capped at CONFIG.LOG_LINES_PER_BATCH and 300 chars; batches older than CONFIG.LOG_RETENTION are dropped by the hourly prune sweep."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

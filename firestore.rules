@@ -1,0 +1,237 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Keyper — Firestore security rules (multi-tenant)
+//
+// Layout:
+//   orgs/{orgId}                 tenant record { name, ownerUid, seeded … }
+//   orgs/{orgId}/<collection>    EVERYTHING tenant-scoped (locks, zones, bookings,
+//                                users, lockState, apiKeys, config, …)
+//   admins/{uid}                 global admin profile; `orgId` binds it to a tenant
+//   firmware/{imageId}           platform-wide OTA catalog (read by any admin)
+//
+// Single-writer split (see data model):
+//   • Control plane (the admin app, signed in) owns the INTENT documents under
+//     its own org. It may read & write these.
+//   • The operational documents — lockState/* and their attempts/* subcollection,
+//     plus gateway liveness — are written ONLY by Cloud Functions via the Admin
+//     SDK (which bypasses these rules). Gateways never touch Firestore directly;
+//     they speak to the HTTP endpoints. Clients may READ lockState (the admin UI
+//     shows job/actual/alert state) but may NOT write it.
+//
+// Auth model: the admin app keeps an anonymous session alive purely as transport.
+// That session is NOT authorised for anything. An *admin* is a signed-in,
+// non-anonymous user whose `admins/{uid}` profile carries an `admin` or
+// `superadmin` flag (legacy docs: a recognised `role`) and an `orgId`; they may
+// touch only orgs/{that orgId}/…. A non-anonymous user with NO admin profile
+// may create exactly one org (owned by themselves) and their own admin record in
+// it — that's self-serve tenant sign-up.
+// ─────────────────────────────────────────────────────────────────────────────
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // A real, non-anonymous session. The anonymous transport session (kept alive
+    // by the boot file for the login gate) must NOT pass this.
+    function notAnonymous() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function adminPath() {
+      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    }
+
+    // An admin profile keyed by the caller's uid grants the flag (or, for legacy
+    // docs, a recognised role).
+    function isAdminProfile(d) {
+      return d.get('admin', false) == true
+        || d.get('superadmin', false) == true
+        || d.get('role', '') == 'Owner'
+        || d.get('role', '') == 'Administrator'
+        || d.get('role', '') == 'Operator';
+    }
+
+    // The caller is an authenticated administrator of *some* org.
+    function isAdmin() {
+      return notAnonymous()
+        && exists(adminPath())
+        && isAdminProfile(get(adminPath()).data);
+    }
+
+    // The caller's tenant (only meaningful when isAdmin()).
+    function myOrg() {
+      return get(adminPath()).data.get('orgId', '');
+    }
+
+    // Platform operator: an admin whose profile carries `platformAdmin: true`
+    // (set by hand in the console — never from the app). Sees and manages every
+    // tenant; the app's org switcher picks which one is active.
+    function isPlatformAdmin() {
+      return isAdmin() && get(adminPath()).data.get('platformAdmin', false) == true;
+    }
+
+    // The caller administers THIS org — the gate for the whole control plane.
+    function inOrg(orgId) {
+      return isAdmin() && (myOrg() == orgId || isPlatformAdmin());
+    }
+
+    // A signed-in, non-anonymous user who has no admin profile yet: allowed to
+    // create their own org and admin record (tenant sign-up), nothing else.
+    function newcomer() {
+      return notAnonymous() && !exists(adminPath());
+    }
+
+    // ── Tenants ──
+    match /orgs/{orgId} {
+      allow read, update: if inOrg(orgId);
+      allow create: if newcomer() && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if false;
+
+      // ── Intent / control-plane collections: this org's administrators only ──
+      match /locks/{lockId} {
+        allow read, write: if inOrg(orgId);
+
+        // Op cancellation requests: the admin UI can't write lockState, so it
+        // drops a request here and a Cloud Function (Admin SDK) processes it —
+        // forcing the op to a cancelled park and revoking its intent. Clients
+        // create/read only; the function stamps the outcome, never the client.
+        match /opCancels/{reqId} {
+          allow read, create: if inOrg(orgId);
+          allow update, delete: if false;
+        }
+
+        // Op retry requests: the inverse — resurrect a parked/cancelled op with
+        // a fresh attempt budget. Same pattern.
+        match /opRetries/{reqId} {
+          allow read, create: if inOrg(orgId);
+          allow update, delete: if false;
+        }
+
+        // Lock-setting requests: same pattern — the UI drops a desired setting
+        // here and a Cloud Function queues the gateway op.
+        match /settingsRequests/{reqId} {
+          allow read, create: if inOrg(orgId);
+          allow update, delete: if false;
+        }
+      }
+      match /zones/{zoneId} {
+        allow read, write: if inOrg(orgId);
+      }
+      match /bookings/{bookingId} {
+        allow read, write: if inOrg(orgId);
+      }
+      match /users/{userId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // Standalone access codes/cards (pins and RFID cards applied to lock
+      // groups, no booking behind them). Pure control-plane intent — the on-lock
+      // effect flows through locks/{id}.desired like every other credential.
+      match /accessCodes/{codeId} {
+        allow read, write: if inOrg(orgId);
+      }
+      match /accessCards/{cardId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // Named access schedules ("Business Hours") that codes/cards reference by
+      // accessHoursId — resolved into credential windows at provision time.
+      match /accessHours/{hoursId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // Passage-mode windows (keep-unlocked time ranges) applied to a set of
+      // locks. Not a credential: each write recomputes the affected locks' full
+      // window set and pushes it as a `set_passage_mode` setting op.
+      match /passageSchedules/{scheduleId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // Fingerprints enrolled at a lock via the mobile app — single-lock intent
+      // records; the on-lock effect flows through locks/{id}.desired as usual.
+      match /fingerprints/{fpId} {
+        allow read, write: if inOrg(orgId);
+      }
+      match /logs/{logId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // Per-org config: config/sync (Venue360), config/gateway (loop timing),
+      // config/slack (codes digest).
+      match /config/{docId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // WiFi config served to this org's gateways via GET /wifi.
+      match /wifiNetworks/{networkId} {
+        allow read, write: if inOrg(orgId);
+      }
+      // API keys minted in the admin UI. A key binds its gateway (or MCP/API
+      // client) to THIS org — Functions resolve the tenant from the key's path.
+      match /apiKeys/{keyId} {
+        allow read, write: if inOrg(orgId);
+      }
+
+      // ── Gateways: control plane manages meta; liveness is written by Functions ──
+      match /gateways/{gatewayId} {
+        allow read, write: if inOrg(orgId);
+
+        // Uploaded serial log (POST /gateway-logs). Written only by Functions;
+        // retention is enforced by the hourly prune sweep.
+        match /logs/{batchId} {
+          allow read: if inOrg(orgId);
+          allow write: if false;
+        }
+      }
+
+      // ── Lock admin secrets: NEVER client-readable. Only Cloud Functions read
+      //    and write them (vended to the phone app via the callable). ──
+      match /lockSecrets/{mac} {
+        allow read, write: if false;
+      }
+
+      // ── Operational state: read-only to clients; written only by Functions ──
+      match /lockState/{lockId} {
+        allow read: if inOrg(orgId);
+        allow write: if false;
+
+        match /attempts/{attemptId} {
+          allow read: if inOrg(orgId);
+          allow write: if false;
+        }
+      }
+    }
+
+    // ── Admin profiles (global, bound to one org via `orgId`) ──
+    // Anyone may read their own profile (that's how the app learns its org).
+    // Org admins manage their own roster: list/read/write only rows of their
+    // org (queries must filter `orgId ==`), and can't move a row to another org.
+    // Sign-up: a newcomer creates their own record pointing at an org they own.
+    match /admins/{adminId} {
+      allow get: if notAnonymous() && request.auth.uid == adminId;
+      allow read: if isAdmin() && (resource.data.orgId == myOrg() || isPlatformAdmin());
+      // `platformAdmin` is console-only: no client write may set or keep it.
+      allow create: if request.resource.data.get('platformAdmin', false) == false
+        && ((isAdmin() && request.resource.data.orgId == myOrg())
+        || (newcomer()
+            && request.auth.uid == adminId
+            && get(/databases/$(database)/documents/orgs/$(request.resource.data.orgId)).data.ownerUid == request.auth.uid));
+      allow update: if isAdmin()
+        && request.resource.data.get('platformAdmin', false) == resource.data.get('platformAdmin', false)
+        && (isPlatformAdmin()
+            || (resource.data.orgId == myOrg() && request.resource.data.orgId == myOrg()));
+      allow delete: if isAdmin() && (resource.data.orgId == myOrg() || isPlatformAdmin());
+    }
+
+    // ── OTA firmware catalog: platform-wide, one doc per published image. Any
+    //    admin reads it (gateway version dropdown); published out-of-band via the
+    //    Admin SDK — the .bin lives in private Cloud Storage. ──
+    match /firmware/{imageId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

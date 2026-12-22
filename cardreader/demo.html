@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>GatherMesh Scanner Demo</title>
+<style>
+  body { font-family: -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 12px; }
+  legend { font-weight: 600; }
+  button { padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  input { padding: 6px 8px; font-size: 14px; }
+  .st { margin-left: 10px; color: #666; font-size: 13px; }
+  #log { background: #111; color: #6f6; font-family: monospace; padding: 12px; min-height: 220px;
+         margin-top: 16px; white-space: pre-wrap; border-radius: 6px; font-size: 13px; }
+  .cfg { display: grid; grid-template-columns: 60px 220px 80px; gap: 8px; align-items: center; }
+  .cfg button { padding: 4px 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<h2>GatherMesh Scanner Demo</h2>
+
+<fieldset><legend>BLE (Chrome/Edge)</legend>
+  <button id="bleBtn">Connect</button><span class="st" id="bleSt">disconnected</span>
+</fieldset>
+
+<fieldset><legend>Web Serial (Chrome/Edge, USB)</legend>
+  <button id="serBtn">Connect</button><span class="st" id="serSt">disconnected</span>
+</fieldset>
+
+<fieldset><legend>WebSocket (any browser, WiFi)</legend>
+  <input id="wsHost" value="cardscanner-xxxx.local" placeholder="cardscanner-a1fb.local" size="24">
+  <button id="wsBtn">Connect</button>
+  <button id="scanBtn">Discover scanners</button>
+  <input id="subnet" value="192.168.1" size="10" title="subnet swept if no scanner reachable by name">
+  <span class="st" id="wsSt">disconnected</span>
+</fieldset>
+
+<fieldset><legend>Config (via BLE or Serial)</legend>
+  <div class="cfg">
+    <label>Name</label><input id="name"><button data-key="name">Set</button>
+    <label>SSID</label><input id="ssid"><button data-key="ssid">Set</button>
+    <label>Pass</label><input id="pass" type="password"><button data-key="pass">Set</button>
+    <label>URL</label><input id="url" placeholder="webhook, POSTed each scan"><button data-key="url">Set</button>
+    <label>Mode</label><input id="mode" placeholder="keyboard / wifi / ble"><button data-key="mode">Set</button>
+  </div>
+  <p style="color:#666;font-size:13px;margin-bottom:4px">Device reboots ~2s after the last write — set SSID then Pass back-to-back, reconnect after.</p>
+</fieldset>
+
+<div id="log">Pick a transport above.</div>
+
+<script>
+const BASE = '-72d6-4f4c-9c8e-2a1b3c4d5e6f';
+const SERVICE = '9a8f0001' + BASE;
+const CHARS = { card: '9a8f0002' + BASE, ssid: '9a8f0003' + BASE,
+                pass: '9a8f0004' + BASE, name: '9a8f0005' + BASE,
+                url: '9a8f0006' + BASE, mode: '9a8f0007' + BASE };
+
+const $ = id => document.getElementById(id);
+const log = (src, m) => $('log').textContent += '\n' + new Date().toLocaleTimeString() + ' [' + src + '] ' + m;
+
+// ---- BLE ----
+let bleChars = null;
+$('bleBtn').onclick = async () => {
+  try {
+    const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+    device.addEventListener('gattserverdisconnected', () => { bleChars = null; $('bleSt').textContent = 'disconnected'; log('ble', 'disconnected'); });
+    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE);
+    bleChars = {};
+    for (const [k, uuid] of Object.entries(CHARS)) bleChars[k] = await service.getCharacteristic(uuid);
+    bleChars.card.addEventListener('characteristicvaluechanged', e =>
+      log('ble', 'CARD ' + new TextDecoder().decode(e.target.value)));
+    await bleChars.card.startNotifications();
+    $('name').value = new TextDecoder().decode(await bleChars.name.readValue());
+    $('url').value = new TextDecoder().decode(await bleChars.url.readValue());
+    $('mode').value = new TextDecoder().decode(await bleChars.mode.readValue());
+    $('bleSt').textContent = 'connected to ' + device.name;
+    log('ble', 'connected — tap a card');
+  } catch (e) { log('ble', 'error: ' + e.message); }
+};
+
+// ---- Web Serial ----
+let serialWriter = null;
+$('serBtn').onclick = async () => {
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    serialWriter = port.writable.getWriter();
+    $('serSt').textContent = 'connected';
+    log('serial', 'connected — tap a card (or it may reboot and print startup lines)');
+    const reader = port.readable.getReader();
+    let buf = '';
+    (async () => {
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += new TextDecoder().decode(value);
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (line) log('serial', line);
+          }
+        }
+      } catch (e) { log('serial', 'read error: ' + e.message); }
+      serialWriter = null;
+      $('serSt').textContent = 'disconnected';
+    })();
+  } catch (e) { log('serial', 'error: ' + e.message); }
+};
+
+// ---- WebSocket ----
+let wsSock = null;
+$('wsBtn').onclick = () => {
+  const url = 'ws://' + $('wsHost').value + ':81';
+  log('ws', 'connecting to ' + url);
+  const sock = new WebSocket(url);
+  sock.onopen = () => { wsSock = sock; $('wsSt').textContent = 'connected'; log('ws', 'connected — tap a card'); };
+  // frames starting SCANNER/#/OK are command replies; anything else is a card UID
+  sock.onmessage = e => log('ws', /^(SCANNER|#|OK )/.test(e.data) ? e.data.trim() : 'CARD ' + e.data);
+  sock.onclose = () => { wsSock = null; $('wsSt').textContent = 'disconnected'; log('ws', 'closed'); };
+  sock.onerror = () => log('ws', 'error (is WiFi configured? host reachable?)');
+};
+// probe one ws://host:81 — resolves to the open socket or null
+const probe = (host, ms) => new Promise(res => {
+  let sock;
+  try { sock = new WebSocket('ws://' + host + ':81'); } catch { return res(null); }
+  const t = setTimeout(() => { sock.close(); res(null); }, ms);
+  sock.onopen = () => { clearTimeout(t); res(sock); };
+  sock.onerror = () => { clearTimeout(t); res(null); };
+});
+
+// Discover: use a connected scanner's mDNS view if we have one; else bootstrap via the
+// default .local name; else sweep the subnet for port 81 (browsers can't query mDNS).
+$('scanBtn').onclick = async () => {
+  if (wsSock) return wsSock.send('scan');
+  log('scan', 'trying ' + $('wsHost').value + '…');
+  const boot = await probe($('wsHost').value, 3000);
+  if (boot) {
+    wsSock = boot;
+    $('wsSt').textContent = 'connected';
+    boot.onmessage = e => log('ws', /^(SCANNER|#|OK )/.test(e.data) ? e.data.trim() : 'CARD ' + e.data);
+    boot.onclose = () => { wsSock = null; $('wsSt').textContent = 'disconnected'; };
+    return boot.send('scan');  // device-side mDNS scan finds renamed scanners too
+  }
+  const net = $('subnet').value.trim();
+  log('scan', 'sweeping ' + net + '.0/24 for port 81 (~20s)…');
+  let found = 0;
+  for (let start = 1; start < 255; start += 64) {
+    const hits = await Promise.all(Array.from({ length: Math.min(64, 255 - start) }, async (_, i) => {
+      const ip = net + '.' + (start + i);
+      const s = await probe(ip, 1500);
+      if (s) { s.close(); return ip; }
+      return null;
+    }));
+    hits.filter(Boolean).forEach(ip => { found++; log('scan', 'SCANNER ' + ip + ':81'); });
+  }
+  log('scan', 'sweep done, ' + found + ' found');
+};
+
+// ---- Config: BLE if connected, else serial ----
+document.querySelectorAll('.cfg button').forEach(btn => btn.onclick = async () => {
+  const key = btn.dataset.key, val = $(key).value;
+  try {
+    if (bleChars) {
+      await bleChars[key].writeValue(new TextEncoder().encode(val));
+      log('ble', 'wrote ' + key + ' (device reboots shortly)');
+    } else if (serialWriter) {
+      await serialWriter.write(new TextEncoder().encode(key + '=' + val + '\n'));
+      log('serial', 'sent ' + key + '=');
+    } else if (wsSock) {
+      wsSock.send(key + '=' + val);
+      log('ws', 'sent ' + key + '= (device reboots shortly)');
+    } else log('cfg', 'connect BLE, Serial, or WebSocket first');
+  } catch (e) { log('cfg', 'error: ' + e.message); }
+});
+</script>
+</body>
+</html>

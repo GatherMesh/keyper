@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Cloud Storage holds the OTA firmware images (firmware/<board>/<version>.bin).
+// Those binaries bake in config.h secrets (WiFi creds, the gateway API key), so
+// NOTHING is client-readable: gateways fetch them only through the authenticated
+// Cloud Function (GET /firmware/binary), which reads via the Admin SDK and
+// bypasses these rules. Deny every direct client request.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

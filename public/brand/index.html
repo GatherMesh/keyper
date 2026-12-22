@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Keyper — brand lockups</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+:root{--green:#0E8A78;--deep:#0E6F60;--mint:#5FC9B8;--wash:#E9F4F1;--brass:#8A7048;
+--ink:#211F1B;--graphite:#544F47;--stone:#78736A;--linen:#EFECE6;--paper:#fff;--bone:#F5F2EC;--line:#E3DED5}
+*{box-sizing:border-box}
+body{margin:0;padding:48px;background:var(--linen);color:var(--ink);
+  font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:13px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto}
+h1{font-size:26px;font-weight:600;margin:0 0 4px}
+h2{font-size:13px;font-weight:600;margin:44px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sub{color:var(--graphite);margin:0 0 8px;max-width:62ch}
+.mono{font-family:'IBM Plex Mono',monospace}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.card .stage{display:flex;align-items:center;justify-content:center;padding:28px 20px;min-height:118px}
+.card .stage.ink{background:var(--ink)}
+.card .stage.green{background:var(--green)}
+.card .stage.linen{background:var(--linen)}
+.card .meta{border-top:1px solid var(--line);padding:9px 12px;display:flex;justify-content:space-between;gap:10px}
+.card .meta b{font-weight:500;font-size:11.5px}
+.card .meta span{font-size:10.5px;color:var(--stone)}
+img{display:block}
+.sizes{display:flex;align-items:flex-end;gap:26px;flex-wrap:wrap;background:var(--paper);
+  border:1px solid var(--line);border-radius:11px;padding:24px}
+.sizes figure{margin:0;text-align:center}
+.sizes figcaption{margin-top:9px;font-size:10px;color:var(--stone)}
+.clear{position:relative;display:inline-block;padding:66px;background:var(--paper);
+  border:1px solid var(--line);border-radius:11px}
+.clear .box{position:relative;outline:1px dashed #CFE6E0;outline-offset:44px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sw{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--paper)}
+.sw .chip{height:56px}
+.sw .lab{padding:7px 10px;font-size:11px}
+.sw .lab i{display:block;font-style:normal;font-size:10.5px;color:var(--stone);font-family:'IBM Plex Mono',monospace}
+.note{background:var(--wash);border:1px solid #CFE6E0;border-radius:9px;padding:12px 14px;color:var(--graphite)}
+.dont{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.dont div{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:16px;text-align:center}
+.dont p{margin:10px 0 0;font-size:10.5px;color:#C0533F}
+.dont .x{filter:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Keyper — brand lockups</h1>
+<p class="sub">Master SVGs in <span class="mono">public/brand/</span>. Colour and type follow the Keyper Brand Guide;
+every mark below is the same path at different scales and colours.</p>
+
+<h2>Lockups</h2>
+<div class="grid">
+  <div class="card"><div class="stage"><img src="keyper-logo.svg" width="188"></div>
+    <div class="meta"><b>Full lockup</b><span class="mono">keyper-logo.svg</span></div></div>
+  <div class="card"><div class="stage ink"><img src="keyper-logo-dark.svg" width="188"></div>
+    <div class="meta"><b>Reversed — on Ink</b><span class="mono">keyper-logo-dark.svg</span></div></div>
+  <div class="card"><div class="stage green"><img src="keyper-logo-bone.svg" width="188"></div>
+    <div class="meta"><b>Reversed — on Green</b><span class="mono">keyper-logo-bone.svg</span></div></div>
+  <div class="card"><div class="stage"><img src="keyper-logo-mono.svg" width="188"></div>
+    <div class="meta"><b>Monochrome</b><span class="mono">keyper-logo-mono.svg</span></div></div>
+  <div class="card"><div class="stage"><img src="keyper-logo-descriptor.svg" width="188"></div>
+    <div class="meta"><b>With descriptor</b><span class="mono">keyper-logo-descriptor.svg</span></div></div>
+  <div class="card"><div class="stage linen"><img src="keyper-mark.svg" width="72"></div>
+    <div class="meta"><b>Mark</b><span class="mono">keyper-mark.svg</span></div></div>
+</div>
+
+<h2>Tiles — app icon, favicon, sidebar</h2>
+<div class="grid">
+  <div class="card"><div class="stage linen"><img src="keyper-tile-green.svg" width="96"></div>
+    <div class="meta"><b>Tile — Latch Green</b><span class="mono">keyper-tile-green.svg</span></div></div>
+  <div class="card"><div class="stage linen"><img src="keyper-tile-ink.svg" width="96"></div>
+    <div class="meta"><b>Tile — Ink</b><span class="mono">keyper-tile-ink.svg</span></div></div>
+  <div class="card"><div class="stage ink"><img src="keyper-mark-ink.svg" width="72" style="filter:invert(1)"></div>
+    <div class="meta"><b>Mark reversed</b><span class="mono">keyper-mark.svg, recoloured</span></div></div>
+</div>
+
+<h2>Scale — the mark holds down to 16&nbsp;px</h2>
+<div class="sizes">
+  <figure><img src="keyper-tile-green.svg" width="128"><figcaption>128</figcaption></figure>
+  <figure><img src="keyper-tile-green.svg" width="64"><figcaption>64</figcaption></figure>
+  <figure><img src="keyper-tile-green.svg" width="32"><figcaption>32</figcaption></figure>
+  <figure><img src="keyper-tile-green.svg" width="16"><figcaption>16</figcaption></figure>
+  <figure><img src="keyper-logo.svg" width="188"><figcaption>lockup 64</figcaption></figure>
+  <figure><img src="keyper-logo.svg" width="71"><figcaption>lockup 24 — minimum</figcaption></figure>
+</div>
+
+<h2>Clear space — one hexagon height on all sides</h2>
+<div class="clear"><div class="box"><img src="keyper-logo.svg" width="188"></div></div>
+
+<h2>In situ</h2>
+<div class="grid">
+  <div class="card">
+    <div class="stage" style="background:var(--ink);justify-content:flex-start;padding:20px">
+      <img src="keyper-tile-green.svg" width="30" style="border-radius:7px">
+      <div style="margin-left:11px;line-height:1.15">
+        <div style="color:#F5F2EC;font-weight:600;font-size:13.5px;letter-spacing:-0.1px">Riverside Convention Centre</div>
+        <div class="mono" style="color:#7C766C;font-size:10.5px;letter-spacing:0.3px">ACCESS CONTROL</div>
+      </div>
+    </div>
+    <div class="meta"><b>Sidebar — white label</b><span>customer's name leads</span></div>
+  </div>
+  <div class="card">
+    <div class="stage linen" style="padding:20px">
+      <div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 20px;width:100%">
+        <img src="keyper-logo-descriptor.svg" width="120">
+        <div style="font-size:14px;font-weight:600;margin:14px 0 4px">Sign in</div>
+        <div style="font-size:11px;color:var(--stone)">Administrator access.</div>
+      </div>
+    </div>
+    <div class="meta"><b>Login card</b><span>lockup + descriptor</span></div>
+  </div>
+</div>
+
+<h2>Palette</h2>
+<div class="swatches">
+  <div class="sw"><div class="chip" style="background:#0E8A78"></div><div class="lab">Latch Green<i>#0E8A78</i></div></div>
+  <div class="sw"><div class="chip" style="background:#0E6F60"></div><div class="lab">Deadbolt<i>#0E6F60</i></div></div>
+  <div class="sw"><div class="chip" style="background:#5FC9B8"></div><div class="lab">Keyline Mint<i>#5FC9B8</i></div></div>
+  <div class="sw"><div class="chip" style="background:#E9F4F1"></div><div class="lab">Latch Wash<i>#E9F4F1</i></div></div>
+  <div class="sw"><div class="chip" style="background:#8A7048"></div><div class="lab">Brass<i>#8A7048</i></div></div>
+  <div class="sw"><div class="chip" style="background:#211F1B"></div><div class="lab">Keyper Ink<i>#211F1B</i></div></div>
+  <div class="sw"><div class="chip" style="background:#544F47"></div><div class="lab">Graphite<i>#544F47</i></div></div>
+  <div class="sw"><div class="chip" style="background:#78736A"></div><div class="lab">Stone<i>#78736A</i></div></div>
+  <div class="sw"><div class="chip" style="background:#EFECE6"></div><div class="lab">Linen<i>#EFECE6</i></div></div>
+  <div class="sw"><div class="chip" style="background:#F5F2EC"></div><div class="lab">Bone<i>#F5F2EC</i></div></div>
+</div>
+
+<h2>Don't</h2>
+<div class="dont">
+  <div><img src="keyper-mark.svg" width="52" style="transform:scaleX(1.6)"><p>stretch</p></div>
+  <div><img src="keyper-mark.svg" width="52" style="transform:rotate(20deg)"><p>rotate</p></div>
+  <div><img src="keyper-mark.svg" width="52" style="filter:drop-shadow(3px 5px 4px rgba(0,0,0,.5))"><p>shadow or bevel</p></div>
+  <div style="background:linear-gradient(135deg,#7A3BE9,#4B2FD6)"><img src="keyper-mark.svg" width="52" style="filter:brightness(0) invert(1)"><p style="color:#fff">purple gradient (the old icon)</p></div>
+  <div><img src="keyper-mark.svg" width="52" style="filter:hue-rotate(150deg) saturate(2)"><p>recolour</p></div>
+</div>
+
+<h2 style="margin-bottom:12px">Before you send these to a printer</h2>
+<p class="note">The wordmark is live <span class="mono">&lt;text&gt;</span> in IBM Plex Sans 500, not outlines — it renders correctly
+in any browser and anywhere Plex is installed, but convert to paths before handing a file to a printer, a sign maker or
+anyone opening it without the font. The mark itself is pure geometry and needs nothing.</p>
+
+</div>
+</body>
+</html>

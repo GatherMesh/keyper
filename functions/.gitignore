@@ -1,0 +1,7 @@
+node_modules/
+lib/
+.env
+*.local
+firebase-debug.log
+ui-debug.log
+src/version.ts

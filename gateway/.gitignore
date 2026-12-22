@@ -1,0 +1,5 @@
+.pio/
+.vscode/
+# Holds WiFi + API keys + per-lock admin secrets — never commit.
+# Copy config.example.h → config.h.
+include/config.h

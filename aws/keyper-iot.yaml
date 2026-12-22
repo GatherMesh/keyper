@@ -1,0 +1,119 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Keyper MQTT wake service. One stack per AWS account and region.
+Parameters:
+  FirebaseApi:
+    Type: String
+    AllowedPattern: 'https://[a-z0-9-]+\.cloudfunctions\.net/api'
+    Description: Trusted Keyper API base URL without a trailing slash. Receives gateway credentials.
+  GoogleServiceAccountId:
+    Type: String
+    AllowedPattern: '[0-9]{10,30}'
+    Description: Numeric uniqueId of the Google runtime service account for the MQTT triggers.
+Resources:
+  AuthorizerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+  Authenticate:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Timeout: 5
+      Role: !GetAtt AuthorizerRole.Arn
+      Environment:
+        Variables:
+          VERIFY_URL: !Sub ${FirebaseApi}/mqtt/authorize
+          IOT_ARN: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:'
+      Code:
+        ZipFile: |
+          // Do not log the CONNECT event, password, or outbound headers.
+          exports.handler = async event => {
+            // IoT Core validates the response shape even for failed logins.
+            const deny = {
+              isAuthenticated: false, principalId: 'denied',
+              refreshAfterInSeconds: 300, disconnectAfterInSeconds: 300,
+              policyDocuments: [{ Version: '2012-10-17', Statement: [
+                { Effect: 'Deny', Action: 'iot:Connect', Resource: '*' }
+              ] }]
+            };
+            try {
+              const mqtt = event.protocolData?.mqtt;
+              const gateway = mqtt?.username?.split('?')[0];
+              const id = mqtt?.clientId;
+              if (!gateway || !/^[A-Za-z0-9_-]{1,100}$/.test(gateway) ||
+                  !/^[a-f0-9]{64}$/.test(id) || !mqtt.password) return deny;
+              const key = Buffer.from(mqtt.password, 'base64').toString('utf8');
+              if (!key || /[\r\n]/.test(key)) return deny;
+              const response = await fetch(process.env.VERIFY_URL, {
+                method: 'POST', redirect: 'error', signal: AbortSignal.timeout(3500),
+                headers: { Authorization: 'Bearer ' + key, 'X-Gateway-Id': gateway },
+              });
+              if (!response.ok || (await response.json()).clientId !== id) return deny;
+              const allow = (Action, resource) => ({
+                Effect: 'Allow', Action, Resource: process.env.IOT_ARN + resource
+              });
+              const topic = 'keyper/v1/' + id + '/wake';
+              return {
+                isAuthenticated: true, principalId: id,
+                refreshAfterInSeconds: 900, disconnectAfterInSeconds: 86400,
+                policyDocuments: [{ Version: '2012-10-17', Statement: [
+                  allow('iot:Connect', 'client/' + id),
+                  allow('iot:Subscribe', 'topicfilter/' + topic),
+                  allow('iot:Receive', 'topic/' + topic)
+                ] }]
+              };
+            } catch {
+              console.warn('Keyper authorization unavailable');
+              return deny;
+            }
+          };
+  AuthorizerInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Authenticate.Arn
+      Action: lambda:InvokeFunction
+      Principal: iot.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:authorizer/KeyperGateway'
+  Authorizer:
+    Type: AWS::IoT::Authorizer
+    DependsOn: AuthorizerInvoke
+    Properties:
+      AuthorizerName: KeyperGateway
+      AuthorizerFunctionArn: !GetAtt Authenticate.Arn
+      SigningDisabled: true
+      Status: ACTIVE
+  Publisher:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${AWS::StackName}-publisher'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'accounts.google.com:sub': !Ref GoogleServiceAccountId
+                'accounts.google.com:oaud': !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-publisher'
+                'accounts.google.com:aud': !Ref GoogleServiceAccountId
+      Policies:
+        - PolicyName: PublishWakeOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: iot:Publish
+                Resource: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/keyper/v1/*/wake'
+Outputs:
+  PublisherRoleArn:
+    Value: !GetAtt Publisher.Arn
